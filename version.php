@@ -10,7 +10,11 @@ class Version
   /**
    * Version number
    */
+<<<<<<< HEAD
   const VERSION = '26.9';
+=======
+  const VERSION = '26.9.1';
+>>>>>>> dwp-26.9.1
 
   /**
    * Build
