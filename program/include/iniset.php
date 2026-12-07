@@ -123,13 +123,42 @@ function rcmail_error_handler()
         // l'exit() de rcmail_fatal_error() ci-dessous, seul moyen de leur laisser une
         // chance de la remonter (le SDK Sentry enregistre son propre shutdown handler
         // trop tard pour s'exécuter avant cet exit()).
+        $handled = false;
         try {
-            rcube_plugin_api::get_instance()->exec_hook('fatal_error', ['error' => $error]);
+            $result = rcube_plugin_api::get_instance()->exec_hook('fatal_error', ['error' => $error]);
+            $handled = !empty($result['handled']);
         } catch (\Throwable $e) {
             // Ne jamais laisser un plugin cascader une nouvelle erreur ici.
         }
 
+        if (!$handled) {
+            rcmail_report_fatal_error_fallback($error);
+        }
+
         rcmail_fatal_error();
+    }
+}
+
+/**
+ * PAMELA : remonte l'erreur fatale vers Glitchtip sans passer par le cycle de vie des plugins,
+ * pour les erreurs survenues avant l'init() de bnum_glitchtip (ex : chargement de `bnum`,
+ * démarrage du core) ou lorsque le hook `fatal_error` n'a pas traité l'erreur.
+ *
+ * @param array $error Résultat de error_get_last()
+ */
+function rcmail_report_fatal_error_fallback(array $error)
+{
+    $standalone = INSTALL_PATH . 'plugins/bnum_glitchtip/php/standalone.php';
+
+    if (!is_readable($standalone)) {
+        return;
+    }
+
+    try {
+        $report = require $standalone;
+        $report($error);
+    } catch (\Throwable $e) {
+        // Ne jamais laisser la remontée cascader une nouvelle erreur ici.
     }
 }
 
